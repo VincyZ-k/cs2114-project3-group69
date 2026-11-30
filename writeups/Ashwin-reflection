@@ -1,0 +1,23 @@
+1. What changed from the spec, and why?
+
+One major change was adding automatic drying. This allowed users to automatically move from a washer to a dryer instead of manually requesting one. We added this to make the simulator more realistic and convenient.
+
+2. What does separation of concerns mean to you after this project?
+
+Separation of concerns means giving each class a specific responsibility. Our Model handles the machines and queues, the View displays information, and the Controller connects them. This makes the code easier to understand and maintain.
+
+3. Where did keeping the model and view apart pay off?
+
+Keeping them separate helped us test the laundry logic without needing the interface. We could also update how information was displayed without changing how machines and queues worked.
+
+4. What did adding your D4 feature reveal about your design?
+
+Adding automatic drying showed me why separating classes is important. We could add the feature by updating the model, controller, and view without completely rebuilding the application. If I started over, I would plan for additional features earlier.
+
+5. Where did MVC feel like overhead, and how did you handle it?
+
+MVC sometimes felt like extra work because even small features required changes across multiple classes. We handled this by keeping each class focused on its responsibility and using methods to communicate between them.
+
+6. How did your approach to using GenAI shift across all three projects?
+
+In earlier projects, I mainly used ChatGPT to help understand concepts and organize my code. In this project, I used it more for outlining classes, generating sample methods, and creating test cases. I also learned to give more specific prompts and check the generated code instead of assuming it was correct.
