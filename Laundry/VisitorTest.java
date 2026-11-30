@@ -1,43 +1,85 @@
 package Laundry;
 
-import static org.junit.jupiter.api.Assertions.*;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import student.TestCase;
 
-public class VisitorTest
+/**
+ * Tests visitor information and drying preferences.
+ *
+ * @author Wenxin Zhang
+ * @version 2026.11.30
+ */
+public class VisitorTest extends TestCase
 {
-    //~ Fields ................................................................
     private Visitor visitor;
-    //~ Constructors ..........................................................
 
-    //~Public  Methods ........................................................
-    @BeforeEach
+    /**
+     * Creates a visitor before each test.
+     */
+    @Override
     public void setUp()
     {
-        visitor = new Visitor(1, "john", null, false);
+        visitor = new Visitor(
+            1, "John", MachineType.LARGE_WASHER);
     }
-    
-    @Test
+
+    /**
+     * Tests the visitor ID.
+     */
     public void testGetVisitorID()
     {
         assertEquals(1, visitor.getVisitorID());
     }
-    
-    @Test
+
+    /**
+     * Tests the visitor name.
+     */
     public void testGetName()
     {
-        assertEquals("john", visitor.getName());
+        assertEquals("John", visitor.getName());
     }
-    
-    @Test
+
+    /**
+     * Tests the selected equipment type.
+     */
     public void testGetSelectedType()
     {
-        assertEquals(null, visitor.getSelectedType());
+        assertEquals(
+            MachineType.LARGE_WASHER,
+            visitor.getSelectedType());
     }
-    
-    @Test
-    public void testNeedsDrying()
+
+    /**
+     * The original constructor defaults to no automatic drying.
+     */
+    public void testDefaultDryingPreference()
     {
-        assertEquals(false, visitor.needsDrying());
+        assertFalse(visitor.needsDrying());
+    }
+
+    /**
+     * Tests registration with automatic drying.
+     */
+    public void testAutomaticDrying()
+    {
+        Visitor washAndDry = new Visitor(
+            2, "Amy", MachineType.SMALL_WASHER, true);
+
+        assertEquals(2, washAndDry.getVisitorID());
+        assertEquals("Amy", washAndDry.getName());
+        assertEquals(
+            MachineType.SMALL_WASHER,
+            washAndDry.getSelectedType());
+        assertTrue(washAndDry.needsDrying());
+    }
+
+    /**
+     * Tests explicitly choosing no automatic drying.
+     */
+    public void testNoAutomaticDrying()
+    {
+        Visitor washOnly = new Visitor(
+            3, "Ben", MachineType.LARGE_WASHER, false);
+
+        assertFalse(washOnly.needsDrying());
     }
 }
