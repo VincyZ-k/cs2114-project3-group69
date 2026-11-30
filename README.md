@@ -1,86 +1,132 @@
-## Reflection
+# Laundromat Simulator
 
-### How Our Design Absorbed the Change
+## Overview
 
-Our new feature is automatic wash-to-dry transfer. During registration, users can select “Dry after washing.” When their wash finishes, the model assigns an available dryer or adds them to the end of the dryer queue.
+This Java application simulates a laundromat with two large washers, two small washers, and four dryers. Each equipment type has its own FIFO waiting queue.
 
-The feature changed `Visitor`, `LaundryModel`, `LaundryView`, and `LaundryController`, matching our D3 prediction. `Visitor` stores the drying preference, the model handles transfers, the view provides a checkbox, and the controller passes the preference to the model. `LinkedQueue`, `Machine`, and `MachineType` did not need changes.
+Users enter their name and select an equipment type. If a matching machine is available, they receive it immediately. Otherwise, they join the corresponding queue. Clicking **Finish** completes the current cycle and assigns the next waiting visitor.
 
-We added a four-argument `Visitor` constructor and a three-argument `requestMachine()` method. The original versions remain available and default to no automatic drying, preserving existing calls.
+Users can also select **Dry after washing**. After washing, the system automatically assigns them to an available dryer or adds them to the end of the dryer queue.
 
-### Model / View Boundary
+## Requirements
 
-The model still contains no interface code. The view knows the user's drying selection and displays machine states and waiting lists, but does not decide how transfers happen. The controller forwards the selection and refreshes the display after model operations.
+- Java 17
+- Eclipse IDE
+- The course's CS2-Support project for tests using `student.TestCase`
+- JUnit support for running the test suite
 
-No queueing or assignment logic had to move into the view or controller.
+## Setup and Run
 
-### Changes from Our D3 Plan
+1. Clone or download this repository.
+2. Import the project into Eclipse.
+3. Set the project's JRE and compiler compliance level to Java 17.
+4. Import the course's CS2-Support project if it is not already in the workspace.
+5. Open **Project Properties → Java Build Path → Projects** and add **CS2-Support** to the classpath.
+6. Save all files and allow Eclipse to build the project. Ensure **Project → Build Automatically** is enabled.
+7. Right-click `LaundryApp.java` and select **Run As → Java Application**.
 
-We implemented automatic transfers while retaining manual cycle completion. We did not add simulated cycle durations.
+All application classes belong to the `Laundry` package.
 
-We retained the manual “Send to dryer” option for visitors who did not select automatic drying. This option still remembers only the most recent visitor who finished washing without automatic drying.
+## Running Tests
 
-We added model tests for automatic transfers, FIFO order when dryers are full, wash-only requests, duplicate dryer requests, and invalid drying selections. The existing Visitor, Controller, and View tests have not yet been updated for the new feature.
+In Eclipse, right-click a test file and select **Run As → JUnit Test**. Select the project and use the same command to run its tests together.
 
-### Remaining Limitations
+The test files are:
 
-The updated tests and complete application still need a final verification run. We cannot yet claim that all tests pass in the integrated project.
+- `LinkedQueueTest.java`
+- `VisitorTest.java`
+- `MachineTest.java`
+- `LaundryModelTest.java`
+- `LaundryControllerTest.java`
+- `LaundryViewTest.java`
 
-Visitor tests do not yet cover the new constructor or drying preference. Controller and View tests do not yet cover the checkbox or forwarding its value.
+Model and Queue tests can run without opening the application. Tests that create Swing windows require a graphical environment.
 
-Cycle completion is manual. Repeated Finish actions can complete successive visitors; accidental double-click protection has not been implemented.
+## Using the Application
 
-## Next Steps
+1. Enter a visitor's name.
+2. Select **Large Washer**, **Small Washer**, or **Dryer**.
+3. For washing requests, optionally select **Dry after washing**.
+4. Click **Register**.
+5. View the assignment or waiting list.
+6. Click **Finish** beside an occupied machine to complete its cycle.
 
-### Remaining Work for the Final Build
+The automatic-drying option is disabled for direct dryer requests. For visitors who did not select automatic drying, the existing manual **Send finished visitor to dryer** button remains available.
 
-1. Run all existing and new tests and fix any failures.
-2. Update Visitor tests for both constructors and the drying preference.
-3. Update Controller and View tests for the new registration option.
-4. Verify automatic transfers through the interface with both available and occupied dryers.
-5. Review messages and the remaining manual-drying limitation.
-6. Finalize documentation and rehearse the demonstration.
+## Design
 
-### Stretch Goals
+### Model
 
-We are committing to automatic wash-to-dry transfer. We are deferring simulated cycle durations, wait-time estimates, machine breakdowns, and queue switching.
+- `LinkedQueue<T>` implements a singly linked FIFO queue.
+- `Visitor` stores the visitor's ID, name, original equipment selection, and drying preference.
+- `MachineType` identifies the three equipment categories.
+- `Machine` stores one machine's identity and current visitor.
+- `LaundryModel` owns the queues and machines and handles validation, assignment, completion, and drying transfers.
 
-### Three-Minute Demo
+### View
 
-We will first show registration and assignment to an available washer. We will then fill a washer category to demonstrate FIFO waiting and reassignment.
+`LaundryView` displays registration controls, machine status, waiting lists, and messages. It does not implement scheduling rules.
 
-Next, we will register a visitor with automatic drying and finish their wash to show transfer to an available dryer. We will also show that transfers join the end of the dryer queue when dryers are full.
+### Controller
 
-Finally, we will demonstrate an invalid input and show the model test results.
+`LaundryController` forwards user actions to the model and refreshes the view. `LaundryApp` creates and connects the application components.
 
-### Planned Ownership
+The model contains no Swing code. Machine queries return detached snapshots, and waiting-list queries return separate lists, protecting internal state from external changes.
 
-| Member | Remaining Work |
-|---|---|
-| Wenxin | Verify automatic-transfer logic, expand model tests as needed, and update documentation. |
-| Yug | Update Visitor tests and verify the Queue implementation and tests. |
-| Ashwin | Update Controller and View tests and review interface behavior. |
-| All members | Integrate changes, verify the complete application, and prepare the demo. |
+## Final Feature: Automatic Wash-to-Dry Transfer
 
-## Attribution
+We added a drying preference to `Visitor` and an overloaded `requestMachine()` method. When washing finishes, `LaundryModel` checks the preference and automatically requests dryer service.
 
-| Class / Test File | Member(s) | Contributions |
+Transfers preserve FIFO order by joining the end of the existing dryer queue. A visitor cannot request drying again after already transferring. Completing a dryer cycle does not trigger another transfer.
+
+This feature changed `Visitor`, `LaundryModel`, `LaundryView`, and `LaundryController`. It did not require changes to `LinkedQueue`, `Machine`, or `MachineType`, matching our design prediction.
+
+## Input Validation
+
+The model rejects:
+
+- Null, empty, or whitespace-only names.
+- Names longer than 50 characters after trimming.
+- Names containing control characters.
+- Missing equipment selections.
+- Unknown machine IDs.
+- Completion requests for idle machines.
+- Invalid or duplicate dryer-transfer requests.
+- Automatic-drying requests combined with direct dryer registration.
+
+Duplicate names are allowed because each registration receives a unique visitor ID. The controller displays validation errors without terminating the application.
+
+## Scope and Limitations
+
+Cycle completion is manually simulated using **Finish**; the application does not measure elapsed time. Consecutive Finish actions can complete successive visitors.
+
+The manual dryer button remembers only the most recent wash-only visitor who finished washing. Automatic transfers do not depend on this manual selection.
+
+Simulated cycle durations, estimated waiting times, machine breakdowns, and queue switching were not included in the final scope.
+
+## Individual Reflections
+
+Each member's individual reflection is stored in the repository's `writeups/` folder.
+
+## Final Attribution
+
+| File | Member(s) | Contribution |
 |---|---|---|
 | `MachineType.java` | Wenxin | Implemented and documented equipment types with GenAI assistance. |
 | `Machine.java` | Wenxin | Implemented machine state, assignment, release, and validation with GenAI assistance. |
-| `LaundryModel.java` | Wenxin | Implemented machine allocation, validation, dryer requests, and automatic transfers with GenAI assistance. |
-| `MachineTest.java` | Wenxin | Added tests for machine state changes and invalid operations with GenAI assistance. |
-| `LaundryModelTest.java` | Wenxin | Added model tests, including automatic-transfer cases, with GenAI assistance. |
+| `LaundryModel.java` | Wenxin | Implemented scheduling, validation, dryer requests, automatic transfers, and state snapshots with GenAI assistance. |
+| `MachineTest.java` | Wenxin | Developed machine-state and exception tests with GenAI assistance. |
+| `LaundryModelTest.java` | Wenxin | Developed model tests and automatic-transfer cases with GenAI assistance. |
 | `LaundryApp.java` | Wenxin | Added the application entry point with GenAI assistance. |
 | `LinkedQueue.java` | Yug | Implemented the singly linked FIFO queue. |
-| `Visitor.java` | Yug, Wenxin | Yug wrote the original class. Wenxin added the drying preference, constructor overload, and documentation with GenAI assistance. |
-| `LaundryView.java` | Ashwin, Wenxin | Ashwin wrote the original interface. Wenxin added the automatic-drying checkbox and its input behavior with GenAI assistance. |
-| `LaundryController.java` | Ashwin, Wenxin | Ashwin wrote the original controller. Wenxin connected the drying preference to registration and updated completion messages with GenAI assistance. |
-| `LaundryControllerTest.java` | Ashwin | Existing controller tests; not yet updated for automatic drying. |
-| `LaundryViewTest.java` | Ashwin | Existing view tests; not yet updated for automatic drying. |
+| `LinkedQueueTest.java` | Yug, Wenxin | Yug wrote the tests; Wenxin converted them to the course's `student.TestCase` format with GenAI assistance. |
+| `Visitor.java` | Yug, Wenxin | Yug wrote the original class; Wenxin added the drying preference, constructor overload, final fields, and documentation with GenAI assistance. |
+| `VisitorTest.java` | Yug, Wenxin | Yug wrote the original tests; Wenxin updated the test format and added drying-preference tests with GenAI assistance. |
+| `LaundryView.java` | Ashwin, Wenxin | Ashwin wrote the original interface; Wenxin added the automatic-drying controls with GenAI assistance. |
+| `LaundryController.java` | Ashwin, Wenxin | Ashwin wrote the original controller; Wenxin connected the drying preference and updated completion messages with GenAI assistance. |
+| `LaundryControllerTest.java` | Ashwin | Developed controller tests. |
+| `LaundryViewTest.java` | Ashwin | Developed view tests. |
 
-### GenAI Note
+## GenAI Use Since Deliverable 4
 
-Wenxin used ChatGPT to help implement and review automatic drying, connect the checkbox to the controller and model, suggest test cases, and draft the README reflection on how our design supported the change.
-Ashwin used ChatGPT to help create the LaundryView, LaundryController, and their test classes. I first asked for help outlining the classes, then requested sample code and JUnit tests. I later asked for the tests to match our class format and cover all branches. I used the generated code as a starting point and reviewed it for the project. ChatGPT helped with structure and test cases, but the code still needed to be tested for errors and coverage.
-Yug used ChatGPT to help debug the LinkedQueue class, specifically the enqueue method had a bug that caused error and tests for it wouldn't pass.
+Wenxin Zhang used ChatGPT throughout the project to brainstorm ideas, refine the laundromat simulator’s scope, define the MVP and stretch goal, and review class design and MVC boundaries. It helped generate and review Java methods, explain code, write Javadoc comments, suggest and draft tests, and connect automatic drying across the model, view, and controller. I also used it to draft README reflections and GenAI acknowledgments.
