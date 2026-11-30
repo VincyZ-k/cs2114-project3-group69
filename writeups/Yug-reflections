@@ -1,0 +1,17 @@
+What changed from the spec, and why?
+We shifted from an amusement park simulator to a laundromat simulator because the GTA suggested us to try to make something unique as another group was already doing amusement park simulator.
+
+What does “separation of concerns” mean to you after this project?
+Each class has a different task and responsibility. In our project, the Model handles the machines and queues, the View displays information, and the Controller connects it.
+
+Where did keeping the model and view apart pay off?
+Keeping the model and view apart helped us keep class responsibility seperate so we could easly make changes to the program.
+
+What did adding your D4 feature reveal about your design — and what would you draw differently if you started over?
+We could add new features like automatic drying without having to change a lot of code. If I had to start over, I would think about adding more features to the program.
+
+Where did MVC feel like overhead, and how did you handle it?
+Using MVC made adding new features more difficult because we had to update several classes. We made this easier by giving each class a specific job and using methods to connect them.
+
+How did your approach to using GenAI shift across all three projects? (Draw on your GenAI notes from each deliverable.)
+In previous projects, I used GenAI mainly for debugging but now I use to organize all the classes and methods, and make it more effecient.
