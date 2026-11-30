@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.DefaultListModel;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -16,17 +17,18 @@ import javax.swing.SwingUtilities;
 import student.TestCase;
 
 /**
- * Tests the LaundryView class.
- * Requires a graphical display for Swing.
+ * Tests LaundryView, including automatic drying.
  *
- * @version 2026.11.16
+ * @version 2026.11.30
  */
 public class LaundryViewTest extends TestCase
 {
     private LaundryView view;
     private LaundryModel model;
 
-    /** Creates a fresh view and model. */
+    /**
+     * Creates a fresh view and model.
+     */
     @Override
     public void setUp()
     {
@@ -36,53 +38,173 @@ public class LaundryViewTest extends TestCase
         });
     }
 
-    /** Closes the window after each test. */
+
+    /**
+     * Closes the window after each test.
+     */
     @Override
     public void tearDown()
     {
         onEDT(() -> view.dispose());
     }
 
-    /** Tests initial input and button states. */
+
+    /**
+     * Tests the initial interface state.
+     */
     public void testInitialState()
     {
         assertNull(view.getSelectedType());
         assertEquals("", nameField().getText());
         assertFalse(dryerButton().isEnabled());
+        assertFalse(automaticBox().isEnabled());
+        assertFalse(view.isAutomaticDryingSelected());
     }
 
-    /** Tests all equipment selections. */
+
+    /**
+     * Tests selecting each machine type.
+     */
     public void testAllSelections()
     {
         assertNull(view.getSelectedType());
 
-        onEDT(() -> radio("largeBtn").setSelected(true));
+        onEDT(() -> radio("largeBtn").doClick());
         assertEquals(MachineType.LARGE_WASHER,
             view.getSelectedType());
 
-        onEDT(() -> radio("smallBtn").setSelected(true));
+        onEDT(() -> radio("smallBtn").doClick());
         assertEquals(MachineType.SMALL_WASHER,
             view.getSelectedType());
 
-        onEDT(() -> radio("dryerBtn").setSelected(true));
+        onEDT(() -> radio("dryerBtn").doClick());
         assertEquals(MachineType.DRYER,
             view.getSelectedType());
     }
 
-    /** Tests clearing the registration input. */
+
+    /**
+     * Tests that large washers allow automatic drying.
+     */
+    public void testLargeWasherAutomaticDrying()
+    {
+        onEDT(() -> radio("largeBtn").doClick());
+
+        assertTrue(automaticBox().isEnabled());
+        assertFalse(view.isAutomaticDryingSelected());
+
+        onEDT(() -> automaticBox().doClick());
+
+        assertTrue(view.isAutomaticDryingSelected());
+    }
+
+
+    /**
+     * Tests that small washers allow automatic drying.
+     */
+    public void testSmallWasherAutomaticDrying()
+    {
+        onEDT(() -> radio("smallBtn").doClick());
+
+        assertTrue(automaticBox().isEnabled());
+
+        onEDT(() -> automaticBox().doClick());
+
+        assertTrue(view.isAutomaticDryingSelected());
+    }
+
+
+    /**
+     * Tests turning automatic drying off.
+     */
+    public void testAutomaticDryingToggle()
+    {
+        onEDT(() -> {
+            radio("largeBtn").doClick();
+            automaticBox().doClick();
+        });
+
+        assertTrue(view.isAutomaticDryingSelected());
+
+        onEDT(() -> automaticBox().doClick());
+
+        assertFalse(view.isAutomaticDryingSelected());
+        assertTrue(automaticBox().isEnabled());
+    }
+
+
+    /**
+     * Tests that dryers cannot select automatic drying.
+     */
+    public void testDryerDisablesAutomaticDrying()
+    {
+        onEDT(() -> radio("dryerBtn").doClick());
+
+        assertFalse(automaticBox().isEnabled());
+        assertFalse(view.isAutomaticDryingSelected());
+    }
+
+
+    /**
+     * Tests that switching from washer to dryer
+     * clears the automatic drying selection.
+     */
+    public void testSwitchWasherToDryer()
+    {
+        onEDT(() -> {
+            radio("largeBtn").doClick();
+            automaticBox().doClick();
+        });
+
+        assertTrue(view.isAutomaticDryingSelected());
+
+        onEDT(() -> radio("dryerBtn").doClick());
+
+        assertFalse(view.isAutomaticDryingSelected());
+        assertFalse(automaticBox().isEnabled());
+        assertEquals(MachineType.DRYER,
+            view.getSelectedType());
+    }
+
+
+    /**
+     * Tests switching from dryer back to washer.
+     */
+    public void testSwitchDryerToWasher()
+    {
+        onEDT(() -> {
+            radio("dryerBtn").doClick();
+            radio("smallBtn").doClick();
+        });
+
+        assertTrue(automaticBox().isEnabled());
+        assertFalse(view.isAutomaticDryingSelected());
+    }
+
+
+    /**
+     * Tests clearing all registration inputs.
+     */
     public void testClearInput()
     {
         onEDT(() -> {
             nameField().setText("Alex");
-            radio("smallBtn").setSelected(true);
+            radio("largeBtn").doClick();
+            automaticBox().doClick();
+
             view.clearInput();
         });
 
         assertEquals("", nameField().getText());
         assertNull(view.getSelectedType());
+        assertFalse(view.isAutomaticDryingSelected());
+        assertFalse(automaticBox().isEnabled());
     }
 
-    /** Tests the registration listener. */
+
+    /**
+     * Tests the registration listener.
+     */
     public void testRegisterListener()
     {
         AtomicReference<String> receivedName =
@@ -98,7 +220,7 @@ public class LaundryViewTest extends TestCase
             });
 
             nameField().setText("Alex");
-            radio("largeBtn").setSelected(true);
+            radio("largeBtn").doClick();
             button("registerButton").doClick();
         });
 
@@ -107,7 +229,34 @@ public class LaundryViewTest extends TestCase
             receivedType.get());
     }
 
-    /** Tests registration without selecting equipment. */
+
+    /**
+     * Tests registration with automatic drying selected.
+     */
+    public void testRegisterWithAutomaticDrying()
+    {
+        AtomicReference<MachineType> receivedType =
+            new AtomicReference<>();
+
+        onEDT(() -> {
+            view.setJoinListener((name, type) ->
+                receivedType.set(type));
+
+            nameField().setText("Alex");
+            radio("smallBtn").doClick();
+            automaticBox().doClick();
+            button("registerButton").doClick();
+        });
+
+        assertEquals(MachineType.SMALL_WASHER,
+            receivedType.get());
+        assertTrue(view.isAutomaticDryingSelected());
+    }
+
+
+    /**
+     * Tests registration without selecting equipment.
+     */
     public void testRegisterWithoutSelectedType()
     {
         AtomicReference<MachineType> type =
@@ -123,7 +272,10 @@ public class LaundryViewTest extends TestCase
         assertNull(type.get());
     }
 
-    /** Tests registration without a listener. */
+
+    /**
+     * Tests registration without a listener.
+     */
     public void testRegisterWithoutListener()
     {
         onEDT(() -> {
@@ -135,7 +287,10 @@ public class LaundryViewTest extends TestCase
         assertEquals("Alex", nameField().getText());
     }
 
-    /** Tests success and error messages. */
+
+    /**
+     * Tests normal and error messages.
+     */
     public void testMessages()
     {
         onEDT(() -> view.showError("Bad name"));
@@ -150,7 +305,10 @@ public class LaundryViewTest extends TestCase
             message().getForeground());
     }
 
-    /** Tests the disabled dryer button. */
+
+    /**
+     * Tests the disabled dryer button.
+     */
     public void testDisabledDryerButton()
     {
         AtomicInteger calls = new AtomicInteger();
@@ -164,7 +322,10 @@ public class LaundryViewTest extends TestCase
         assertEquals(0, calls.get());
     }
 
-    /** Tests the enabled dryer button. */
+
+    /**
+     * Tests the enabled dryer button.
+     */
     public void testEnabledDryerButton()
     {
         AtomicInteger calls = new AtomicInteger();
@@ -181,7 +342,10 @@ public class LaundryViewTest extends TestCase
         assertFalse(dryerButton().isEnabled());
     }
 
-    /** Tests dryer button without a listener. */
+
+    /**
+     * Tests the dryer button without a listener.
+     */
     public void testDryerWithoutListener()
     {
         onEDT(() -> {
@@ -193,7 +357,10 @@ public class LaundryViewTest extends TestCase
         assertTrue(dryerButton().isEnabled());
     }
 
-    /** Tests displaying all available machines. */
+
+    /**
+     * Tests displaying available machines.
+     */
     public void testAvailableMachines()
     {
         onEDT(() -> view.showMachines(model.getMachines()));
@@ -221,10 +388,14 @@ public class LaundryViewTest extends TestCase
             .contains("Dryer"));
     }
 
-    /** Tests displaying an occupied machine. */
+
+    /**
+     * Tests displaying an occupied machine.
+     */
     public void testOccupiedMachine()
     {
-        model.requestMachine("Alex", MachineType.LARGE_WASHER);
+        model.requestMachine("Alex", MachineType.LARGE_WASHER,
+            false);
 
         onEDT(() -> view.showMachines(model.getMachines()));
 
@@ -237,10 +408,14 @@ public class LaundryViewTest extends TestCase
         assertTrue(finishButton(0).isEnabled());
     }
 
-    /** Tests forwarding the machine ID when finish is clicked. */
+
+    /**
+     * Tests forwarding the machine ID when finish is clicked.
+     */
     public void testFinishListener()
     {
-        model.requestMachine("Alex", MachineType.LARGE_WASHER);
+        model.requestMachine("Alex", MachineType.LARGE_WASHER,
+            false);
 
         AtomicInteger receivedID = new AtomicInteger(-1);
 
@@ -253,10 +428,14 @@ public class LaundryViewTest extends TestCase
         assertEquals(1, receivedID.get());
     }
 
-    /** Tests finishing without a listener. */
+
+    /**
+     * Tests finishing without a listener.
+     */
     public void testFinishWithoutListener()
     {
-        model.requestMachine("Alex", MachineType.LARGE_WASHER);
+        model.requestMachine("Alex", MachineType.LARGE_WASHER,
+            false);
 
         onEDT(() -> {
             view.setFinishListener(null);
@@ -267,7 +446,10 @@ public class LaundryViewTest extends TestCase
         assertTrue(finishButton(0).isEnabled());
     }
 
-    /** Tests that disabled finish buttons cannot be clicked. */
+
+    /**
+     * Tests that disabled finish buttons do nothing.
+     */
     public void testDisabledFinishButton()
     {
         AtomicInteger calls = new AtomicInteger();
@@ -281,7 +463,10 @@ public class LaundryViewTest extends TestCase
         assertEquals(0, calls.get());
     }
 
-    /** Tests replacing machine rows. */
+
+    /**
+     * Tests replacing displayed machine rows.
+     */
     public void testReplaceMachineRows()
     {
         onEDT(() -> {
@@ -295,7 +480,10 @@ public class LaundryViewTest extends TestCase
         assertEquals(0, machines().getComponentCount());
     }
 
-    /** Tests waiting lists for all machine types. */
+
+    /**
+     * Tests displaying waiting lists for all equipment types.
+     */
     public void testWaitingListAllTypes()
     {
         for (MachineType type : MachineType.values())
@@ -304,11 +492,11 @@ public class LaundryViewTest extends TestCase
 
             for (int i = 0; i < capacity; i++)
             {
-                model.requestMachine("Busy" + i, type);
+                model.requestMachine("Busy" + i, type, false);
             }
 
-            model.requestMachine("First", type);
-            model.requestMachine("Second", type);
+            model.requestMachine("First", type, false);
+            model.requestMachine("Second", type, false);
 
             onEDT(() -> view.showWaitingList(
                 type, model.getWaitingList(type)));
@@ -319,12 +507,18 @@ public class LaundryViewTest extends TestCase
         }
     }
 
-    /** Tests replacing and clearing waiting lists. */
+
+    /**
+     * Tests clearing a waiting list.
+     */
     public void testReplaceAndClearWaitingList()
     {
-        model.requestMachine("A", MachineType.LARGE_WASHER);
-        model.requestMachine("B", MachineType.LARGE_WASHER);
-        model.requestMachine("C", MachineType.LARGE_WASHER);
+        model.requestMachine("A", MachineType.LARGE_WASHER,
+            false);
+        model.requestMachine("B", MachineType.LARGE_WASHER,
+            false);
+        model.requestMachine("C", MachineType.LARGE_WASHER,
+            false);
 
         onEDT(() -> view.showWaitingList(
             MachineType.LARGE_WASHER,
@@ -341,12 +535,15 @@ public class LaundryViewTest extends TestCase
             list(MachineType.LARGE_WASHER).getSize());
     }
 
-    /** Tests that waiting lists remain independent. */
+
+    /**
+     * Tests that waiting lists remain independent.
+     */
     public void testWaitingListIndependence()
     {
-        model.requestMachine("A", MachineType.SMALL_WASHER);
-        model.requestMachine("B", MachineType.SMALL_WASHER);
-        model.requestMachine("C", MachineType.SMALL_WASHER);
+        model.requestMachine("A", MachineType.SMALL_WASHER, false);
+        model.requestMachine("B", MachineType.SMALL_WASHER, false);
+        model.requestMachine("C", MachineType.SMALL_WASHER, false);
 
         onEDT(() -> view.showWaitingList(
             MachineType.SMALL_WASHER,
@@ -362,6 +559,7 @@ public class LaundryViewTest extends TestCase
             list(MachineType.DRYER).getSize());
     }
 
+
     // ---------- Helper methods ----------
 
     private JTextField nameField()
@@ -369,45 +567,60 @@ public class LaundryViewTest extends TestCase
         return field("nameField", JTextField.class);
     }
 
+
     private JLabel message()
     {
         return field("messageLabel", JLabel.class);
     }
+
 
     private JButton button(String name)
     {
         return field(name, JButton.class);
     }
 
+
     private JButton dryerButton()
     {
         return button("sendToDryerButton");
     }
+
+
+    private JCheckBox automaticBox()
+    {
+        return field("automaticDryingBox", JCheckBox.class);
+    }
+
 
     private JRadioButton radio(String name)
     {
         return field(name, JRadioButton.class);
     }
 
+
     private JPanel machines()
     {
         return field("machinePanel", JPanel.class);
     }
+
 
     private JPanel machineRow(int index)
     {
         return (JPanel)machines().getComponent(index);
     }
 
+
     private JLabel machineLabel(int index)
     {
         return (JLabel)machineRow(index).getComponent(0);
     }
 
+
     private JButton finishButton(int index)
     {
         return (JButton)machineRow(index).getComponent(1);
     }
+
 
     @SuppressWarnings("unchecked")
     private DefaultListModel<String> list(MachineType type)
@@ -419,6 +632,7 @@ public class LaundryViewTest extends TestCase
 
         return field(name, DefaultListModel.class);
     }
+
 
     private <T> T field(String name, Class<T> type)
     {
@@ -433,6 +647,7 @@ public class LaundryViewTest extends TestCase
             throw new AssertionError(e);
         }
     }
+
 
     private void onEDT(Runnable action)
     {
